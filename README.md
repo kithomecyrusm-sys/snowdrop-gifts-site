@@ -19,12 +19,13 @@ salted password hashes, not the original passwords.
 Gift data is stored in `gifts.json` by default. Keep that file private and
 back it up if you need to preserve local data.
 
-## Deploy on Render
+## Deploy on Netlify
 
-The included `render.yaml` is a Render Blueprint for the Node web service. Push
-this project to a GitHub repository, then create a new Blueprint in Render and
-select that repository. The configured persistent disk keeps room passwords
-and gifts between deploys; persistent disks require a paid Render web-service
-plan. The app can start without the disk locally, using `gifts.json` instead.
+In Netlify, choose **Add new site → Import an existing project**, connect
+GitHub, and select this repository. Netlify reads `netlify.toml` to publish
+the `public` directory and deploy the API function. The function stores room
+passwords and gifts in Netlify Blobs, so data persists across deploys. Netlify
+Blobs and Functions are subject to your plan's usage limits.
 
+Locally, the existing Node server continues to store data in `gifts.json`.
 Share the deployed app URL along with the exact room name and its password.

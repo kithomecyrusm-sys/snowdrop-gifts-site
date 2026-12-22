@@ -20,6 +20,13 @@ const roomDialog = document.querySelector("#roomDialog");
 const giftReveal = document.querySelector("#giftReveal");
 const toast = document.querySelector("#toast");
 
+function apiUrl(action) {
+  const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  return isLocal
+    ? `/api/${action}`
+    : `/.netlify/functions/api?action=${encodeURIComponent(action)}`;
+}
+
 roomName.textContent = room || "choose a room";
 document.querySelector("#roomInput").value = room;
 document.querySelector("#fromName").value = localStorage.getItem("snowdrop-name") || "";
@@ -27,7 +34,7 @@ document.querySelector("#fromName").value = localStorage.getItem("snowdrop-name"
 async function loadGifts() {
   if (!room || !password) return;
   try {
-    const response = await fetch("/api/gifts/list", {
+    const response = await fetch(apiUrl("gifts/list"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ room, password })
@@ -89,7 +96,7 @@ document.querySelector("#giftForm").addEventListener("submit", async event => {
   localStorage.setItem("snowdrop-name", name);
 
   try {
-    const response = await fetch("/api/gifts", {
+    const response = await fetch(apiUrl("gifts"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -144,7 +151,7 @@ async function openGift(id) {
   openDialog.showModal();
 
   try {
-    const response = await fetch("/api/gifts/open", {
+    const response = await fetch(apiUrl("gifts/open"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ room, password, id })
@@ -163,7 +170,7 @@ giftReveal.addEventListener("click", async event => {
   const button = event.target.closest("[data-reaction]");
   if (!button || !activeGift) return;
 
-  const response = await fetch("/api/gifts/open", {
+  const response = await fetch(apiUrl("gifts/open"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ room, password, id: activeGift.id, reaction: button.dataset.reaction })
@@ -184,7 +191,7 @@ document.querySelector("#roomForm").addEventListener("submit", async event => {
   const nextPassword = document.querySelector("#roomPassword").value;
   button.disabled = true;
   try {
-    const response = await fetch("/api/rooms/enter", {
+    const response = await fetch(apiUrl("rooms/enter"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ room: nextRoom, password: nextPassword })
