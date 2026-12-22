@@ -1,4 +1,4 @@
-# Snowdrop Gifts
+# snow lii
 
 A festive two-way gift exchange. Both people use the same room name and room
 password to send and receive gifts.

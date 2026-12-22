@@ -6,6 +6,13 @@ const giftIcons = {
   snow: "❄️"
 };
 
+// Gifts sent before the full palette existed store a colour name.
+const namedRibbons = { red: "#bc3835", green: "#315a49", gold: "#d3a43b" };
+
+function ribbonColour(value) {
+  return colour.isHex(value) ? value : namedRibbons[value] || namedRibbons.red;
+}
+
 let room = sessionStorage.getItem("snowdrop-room") || "";
 let password = sessionStorage.getItem("snowdrop-password") || "";
 let gifts = [];
@@ -63,7 +70,7 @@ function renderGifts() {
 
   giftGrid.innerHTML = [...gifts].reverse().map(gift => `
     <article class="gift-card" data-id="${gift.id}" data-opened="${gift.opened}" tabindex="0" aria-label="Open gift from ${escapeHtml(gift.from)}">
-      <div class="mini-box">${gift.reaction || giftIcons[gift.type] || "🎁"}</div>
+      <div class="mini-box" style="--ribbon:${ribbonColour(gift.color)}"><span>${gift.reaction || giftIcons[gift.type] || "🎁"}</span></div>
       <div class="gift-meta">
         <span class="from">From ${escapeHtml(gift.from)}</span>
         <h3>${gift.opened ? `For ${escapeHtml(gift.to)}` : "A surprise awaits"}</h3>
@@ -138,7 +145,7 @@ async function openGift(id) {
   if (!activeGift) return;
 
   giftReveal.innerHTML = `
-    <div class="reveal-icon">${giftIcons[activeGift.type] || "🎁"}</div>
+    <div class="reveal-icon" style="--ribbon:${ribbonColour(activeGift.color)}">${giftIcons[activeGift.type] || "🎁"}</div>
     <p class="eyebrow">A GIFT FOR ${escapeHtml(activeGift.to).toUpperCase()}</p>
     <h2>With love, ${escapeHtml(activeGift.from)}</h2>
     <p class="reveal-message">${escapeHtml(activeGift.message || "A little bit of Christmas magic, just for you.")}</p>
@@ -222,51 +229,182 @@ function showToast(message) {
   showToast.timeout = setTimeout(() => toast.classList.remove("visible"), 2600);
 }
 
+function setUpColourPanel() {
+  const panel = document.querySelector("#colourPanel");
+  const button = document.querySelector("#colourButton");
+  const swatches = document.querySelector("#colourSwatches");
+  const hue = document.querySelector("#hueSlider");
+  const shade = document.querySelector("#shadeSlider");
+  const exact = document.querySelector("#exactColour");
+  const code = document.querySelector("#colourCode");
+  // Kept separately from the hex value so hue survives a trip through black, white or grey.
+  let hsl = colour.toHsl(currentColour);
+
+  swatches.innerHTML = COLOURS.map(([name, hex]) =>
+    `<button type="button" class="colour-swatch" data-colour="${hex}" style="--swatch:${hex}" aria-label="${name}" title="${name}"></button>`
+  ).join("");
+
+  function show() {
+    hue.value = Math.round(hsl.h);
+    shade.value = Math.round(hsl.l);
+    shade.style.setProperty("--mid", colour.fromHsl({ ...hsl, l: 50 }));
+    exact.value = currentColour;
+    code.textContent = currentColour;
+    swatches.querySelectorAll("button").forEach(swatch => {
+      swatch.setAttribute("aria-pressed", swatch.dataset.colour === currentColour);
+    });
+  }
+
+  function setColour(hex, nextHsl = colour.toHsl(hex)) {
+    currentColour = hex.toLowerCase();
+    hsl = nextHsl;
+    colour.apply(currentColour);
+    localStorage.setItem("snow-lii-colour", currentColour);
+    show();
+  }
+
+  swatches.addEventListener("click", event => {
+    const swatch = event.target.closest("[data-colour]");
+    if (swatch) setColour(swatch.dataset.colour);
+  });
+  hue.addEventListener("input", () => {
+    const next = {
+      h: Number(hue.value),
+      s: hsl.s < 15 ? 90 : hsl.s,
+      l: hsl.l < 12 || hsl.l > 90 ? 55 : hsl.l
+    };
+    setColour(colour.fromHsl(next), next);
+  });
+  shade.addEventListener("input", () => {
+    const next = { ...hsl, l: Number(shade.value) };
+    setColour(colour.fromHsl(next), next);
+  });
+  exact.addEventListener("input", () => setColour(exact.value));
+  document.querySelector("#colourReset").addEventListener("click", () => setColour(DEFAULT_COLOUR));
+
+  panel.addEventListener("beforetoggle", event => {
+    if (event.newState !== "open") return;
+    const box = button.getBoundingClientRect();
+    panel.style.top = `${Math.max(12, box.bottom + 10)}px`;
+    // Line up with the button, but never run off the left edge on a phone.
+    const width = document.documentElement.clientWidth;
+    const panelWidth = Math.min(372, width - 28);
+    panel.style.right = `${Math.max(14, Math.min(width - box.right, width - panelWidth - 14))}px`;
+  });
+  show();
+}
+
+function setUpRibbons() {
+  const options = document.querySelector("#ribbonOptions");
+  options.innerHTML = COLOURS.map(([name, hex], index) => `
+    <label title="${name}"><input type="radio" name="color" value="${hex}" aria-label="${name}"${index ? "" : " checked"} /><span class="swatch" style="--swatch:${hex}"></span></label>`
+  ).join("") + `
+    <div class="any-ribbon">
+      <input id="ribbonRadio" type="radio" name="color" value="#ff8ad8" aria-label="Your own colour" />
+      <label><input id="ribbonPicker" type="color" value="#ff8ad8" /><span>Any colour</span></label>
+    </div>`;
+
+  const radio = options.querySelector("#ribbonRadio");
+  const picker = options.querySelector("#ribbonPicker");
+  const pick = () => {
+    radio.value = picker.value;
+    radio.checked = true;
+  };
+  picker.addEventListener("click", pick);
+  picker.addEventListener("input", pick);
+}
+
 function startSnow() {
   const canvas = document.querySelector("#snow");
   const context = canvas.getContext("2d");
+  const snowColours = ["#ff4d5e", "#ff9a3d", "#ffe14d", "#6df07a", "#4de8ff", "#5c8bff", "#b26bff", "#ff6bd0", "#ffffff"];
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let flakes = [];
+  let frame = 0;
 
   function resize() {
     canvas.width = window.innerWidth * devicePixelRatio;
     canvas.height = window.innerHeight * devicePixelRatio;
     context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    if (still.matches) paint();
   }
 
   function resetFlake(flake) {
     flake.x = Math.random() * window.innerWidth;
-    flake.y = -10;
-    flake.r = Math.random() * 2 + 0.5;
-    flake.speed = Math.random() * 0.7 + 0.25;
-    flake.drift = Math.random() * 0.4 - 0.2;
+    flake.y = -16;
+    flake.crystal = Math.random() < 0.28;
+    flake.r = flake.crystal ? Math.random() * 6 + 5 : Math.random() * 2.6 + 1.2;
+    flake.speed = Math.random() * 0.8 + 0.3;
+    flake.drift = Math.random() * 0.5 - 0.25;
+    flake.angle = Math.random() * Math.PI;
+    flake.spin = Math.random() * 0.02 - 0.01;
+    flake.colour = snowColours[Math.floor(Math.random() * snowColours.length)];
   }
 
-  resize();
-  flakes = Array.from({ length: 55 }, () => {
+  function drawCrystal({ x, y, r, angle }) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.lineWidth = Math.max(1.2, r / 6);
+    context.beginPath();
+    for (let arm = 0; arm < 6; arm += 1) {
+      context.moveTo(0, 0);
+      context.lineTo(0, -r);
+      context.moveTo(-r * 0.28, -r * 0.88);
+      context.lineTo(0, -r * 0.58);
+      context.lineTo(r * 0.28, -r * 0.88);
+      context.rotate(Math.PI / 3);
+    }
+    context.stroke();
+    context.restore();
+  }
+
+  function paint() {
+    context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    context.lineCap = "round";
+    for (const flake of flakes) {
+      context.fillStyle = context.strokeStyle = flake.colour;
+      if (flake.crystal) {
+        drawCrystal(flake);
+      } else {
+        context.beginPath();
+        context.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+  }
+
+  function draw() {
+    paint();
+    for (const flake of flakes) {
+      flake.y += flake.speed;
+      flake.x += flake.drift;
+      flake.angle += flake.spin;
+      if (flake.y > window.innerHeight + 16) resetFlake(flake);
+    }
+    frame = requestAnimationFrame(draw);
+  }
+
+  function start() {
+    cancelAnimationFrame(frame);
+    if (still.matches) paint();
+    else draw();
+  }
+
+  flakes = Array.from({ length: window.innerWidth < 620 ? 60 : 120 }, () => {
     const flake = {};
     resetFlake(flake);
     flake.y = Math.random() * window.innerHeight;
     return flake;
   });
-
-  function draw() {
-    context.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    context.fillStyle = "rgba(255,255,255,0.78)";
-    for (const flake of flakes) {
-      context.beginPath();
-      context.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-      context.fill();
-      flake.y += flake.speed;
-      flake.x += flake.drift;
-      if (flake.y > window.innerHeight + 10) resetFlake(flake);
-    }
-    requestAnimationFrame(draw);
-  }
-
+  resize();
   window.addEventListener("resize", resize);
-  draw();
+  still.addEventListener("change", start);
+  start();
 }
 
+setUpColourPanel();
+setUpRibbons();
 if (room && password) {
   loadGifts();
 } else {
