@@ -75,6 +75,11 @@ function roomName(value) {
   return /^[a-z0-9][a-z0-9-]{0,29}$/.test(name) ? name : null;
 }
 
+function ribbonColor(value) {
+  if (["red", "green", "gold"].includes(value)) return value;
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : "red";
+}
+
 function passwordHash(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString("hex");
 }
@@ -114,7 +119,10 @@ function serveFile(res, filePath) {
       ".html": "text/html",
       ".css": "text/css",
       ".js": "application/javascript",
-      ".json": "application/json"
+      ".json": "application/json",
+      ".png": "image/png",
+      ".svg": "image/svg+xml",
+      ".woff2": "font/woff2"
     }[path.extname(filePath)] || "application/octet-stream";
 
     res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache" });
@@ -186,7 +194,7 @@ const server = http.createServer((req, res) => {
         to: body.to.trim().slice(0, 40),
         type: body.type,
         message: typeof body.message === "string" ? body.message.trim().slice(0, 220) : "",
-        color: ["red", "green", "gold"].includes(body.color) ? body.color : "red",
+        color: ribbonColor(body.color),
         opened: false,
         reaction: "",
         createdAt: new Date().toISOString()
@@ -233,5 +241,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, "0.0.0.0", () => {
-  console.log(`Snowdrop Gifts running at http://localhost:${port}`);
+  console.log(`snow lii running at http://localhost:${port}`);
 });

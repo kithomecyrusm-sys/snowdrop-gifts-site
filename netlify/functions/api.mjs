@@ -22,6 +22,11 @@ function roomName(value) {
   return /^[a-z0-9][a-z0-9-]{0,29}$/.test(name) ? name : null;
 }
 
+function ribbonColor(value) {
+  if (["red", "green", "gold"].includes(value)) return value;
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : "red";
+}
+
 function passwordHash(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString("hex");
 }
@@ -135,7 +140,7 @@ export const handler = async event => {
           to: body.to.trim().slice(0, 40),
           type: body.type,
           message: typeof body.message === "string" ? body.message.trim().slice(0, 220) : "",
-          color: ["red", "green", "gold"].includes(body.color) ? body.color : "red",
+          color: ribbonColor(body.color),
           opened: false,
           reaction: "",
           createdAt: new Date().toISOString()

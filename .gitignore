@@ -2,3 +2,6 @@ node_modules/
 .env
 gifts.json
 npm-debug.log*
+
+# Local Netlify folder
+.netlify
