@@ -28,8 +28,10 @@ const giftReveal = document.querySelector("#giftReveal");
 const toast = document.querySelector("#toast");
 
 function apiUrl(action) {
-  const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  return isLocal
+  const hostname = window.location.hostname;
+  const isLocal = ["localhost", "127.0.0.1"].includes(hostname);
+  const isRender = hostname.endsWith(".onrender.com");
+  return isLocal || isRender
     ? `/api/${action}`
     : `/.netlify/functions/api?action=${encodeURIComponent(action)}`;
 }

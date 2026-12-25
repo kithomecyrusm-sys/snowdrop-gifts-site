@@ -30,6 +30,11 @@ Blobs and Functions are subject to your plan's usage limits.
 Locally, the existing Node server continues to store data in `gifts.json`.
 Share the deployed app URL along with the exact room name and its password.
 
-## Deploy publicly
+## Deploy on Render
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/kithomecyrusm-sys/snowdrop-gifts-site)
+
+Use the Render Blueprint deployment so Render creates the Node web service
+defined in `render.yaml`. Do not deploy this app as a Static Site or set a
+Publish Directory: room creation and gifts require the `/api` endpoints served
+by the Node server. Render stores room data on its persistent disk.
